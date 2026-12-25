@@ -1,0 +1,19 @@
+import express from 'express';
+import { createAuthRouter } from './routes/auth.js';
+
+/**
+ * Creates and configures the Express application.
+ * @param {import('node:sqlite').DatabaseSync} db
+ */
+export function createApp(db) {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/health', (_req, res) => {
+    res.json({ status: 'ok', service: 'twiggy-genie' });
+  });
+
+  app.use(createAuthRouter(db));
+
+  return app;
+}
