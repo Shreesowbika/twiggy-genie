@@ -1,4 +1,6 @@
+import path from 'node:path';
 import express from 'express';
+import { config } from './config.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createRestaurantsRouter } from './routes/restaurants.js';
 import { createCartRouter } from './routes/cart.js';
@@ -13,6 +15,7 @@ import { createAgentRouter } from './routes/agent.js';
 export function createApp(db) {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+  app.use(express.static(path.join(config.rootDir, 'public')));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'twiggy-genie' });

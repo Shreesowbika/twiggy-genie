@@ -117,6 +117,17 @@ function parseConstraints(text, user) {
   const cuisines = ['south indian', 'north indian', 'biryani', 'chinese', 'pizza', 'fast food', 'street food', 'chaat', 'mughlai', 'italian', 'desserts'];
   const matchedCuisine = cuisines.find((c) => lower.includes(c));
 
+  // Extract explicit quantity (e.g. "order 10 paneer biryanis", "for two")
+  let quantity = 1;
+  const numQtyMatch = lower.match(/\b(?:order|get|want|need|buy)\s+(\d{1,2})\b/i);
+  const forWordMatch = lower.match(/\bfor\s+(two|three|four|five)\b/i);
+  const wordMap = { two: 2, three: 3, four: 4, five: 5 };
+  if (numQtyMatch) {
+    quantity = Math.min(50, Math.max(1, Number(numQtyMatch[1])));
+  } else if (forWordMatch) {
+    quantity = wordMap[forWordMatch[1].toLowerCase()] || 1;
+  }
+
   // Extract explicit dish keywords
   const dishKeywords = ['paneer', 'dosa', 'idli', 'upma', 'biryani', 'prawn', 'chicken', 'mutton', 'fish', 'egg', 'noodles', 'fried rice', 'pizza', 'pasta', 'burger', 'dal', 'chole', 'chaat', 'thali', 'roti', 'naan', 'samosa', 'momos', 'salad'];
   const matchedDish = dishKeywords.find((k) => lower.includes(k));
@@ -128,6 +139,7 @@ function parseConstraints(text, user) {
     maxSpice: isMild ? 2 : null,
     isJain,
     isVeg,
+    quantity,
     cuisine: matchedCuisine || null,
     dishQuery: matchedDish || null,
     userDiet: user.diet,
@@ -303,7 +315,7 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
     emit('tool', trace[trace.length - 1]);
     const cart = cartRes.result;
     if (!cart.items.length) {
-      return { session_id: session.id, reply: 'Your cart is empty. What dish would you like to add?', tool_trace: trace, cart };
+      return { session_id: session.id, reply: 'Your cart is empty. What dish would you like to add?', tool_trace: trace, cart, requires_clarification: true };
     }
     const lastItem = cart.items[cart.items.length - 1];
     const updatedCart = updateCartItemQuantity(db, user, lastItem.dish_id, newQty);
@@ -415,17 +427,34 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
   }
 
   // 9. Search restaurants & inspect menus for matching safe dishes
+  // Account for delivery fee (₹30) + 5% tax when user specifies an all-in max_total budget
+  const effectiveMaxDishPrice = constraints.maxPrice
+    ? Math.max(1, Math.floor(((constraints.maxPrice - 30) / 1.05) / constraints.quantity))
+    : undefined;
+
   const searchArgs = {
     cuisine: constraints.cuisine || undefined,
     query: constraints.dishQuery || undefined,
     max_eta: constraints.maxEta || undefined,
-    max_price: constraints.maxPrice || undefined,
+    max_price: effectiveMaxDishPrice,
     veg_only: user.diet === 'veg' || user.diet === 'jain' || constraints.isVeg || undefined,
     limit: 8,
   };
-  const searchRes = runTool(db, user, trace, 'search_restaurants', searchArgs);
+  let searchRes = runTool(db, user, trace, 'search_restaurants', searchArgs);
   emit('tool', trace[trace.length - 1]);
-  const restaurants = searchRes.ok ? searchRes.result : [];
+  let restaurants = searchRes.ok ? searchRes.result : [];
+
+  // Broaden search if specific cuisine + dishQuery returned 0 (e.g. "paneer biryani" in a city without that exact combo)
+  if (restaurants.length === 0 && (constraints.cuisine || constraints.dishQuery) && !/\b(prawn|shrimp|shellfish|peanut)\b/i.test(lower)) {
+    const broadRes = runTool(db, user, trace, 'search_restaurants', {
+      query: constraints.dishQuery || undefined,
+      veg_only: searchArgs.veg_only,
+      max_price: effectiveMaxDishPrice,
+      limit: 8,
+    });
+    emit('tool', trace[trace.length - 1]);
+    restaurants = broadRes.ok ? broadRes.result : [];
+  }
 
   if (restaurants.length === 0) {
     // Check if user asked for something that conflicts with their diet/allergens
@@ -447,7 +476,7 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
     const menuRes = runTool(db, user, trace, 'get_menu', {
       restaurant_id: r.id,
       query: constraints.dishQuery || undefined,
-      max_price: constraints.maxPrice || undefined,
+      max_price: effectiveMaxDishPrice,
       min_spice: constraints.minSpice || undefined,
       max_spice: constraints.maxSpice || undefined,
     });
@@ -493,7 +522,7 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
   // 10. Add best safe dish to cart & preview_order (never place_order without user approval!)
   const addRes = runTool(db, user, trace, 'add_to_cart', {
     dish_id: bestDish.id,
-    quantity: 1,
+    quantity: constraints.quantity,
     replace_cart: true,
   });
   emit('tool', trace[trace.length - 1]);

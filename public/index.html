@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — AI Food Ordering over MCP</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🧞</span>
+      <div>
+        <h1>Twiggy Genie</h1>
+        <p class="subtitle">Natural-language ordering over Remote MCP</p>
+      </div>
+    </div>
+    <div class="user-bar" id="userBar">
+      <span id="userBadge" class="badge">Not signed in</span>
+      <button id="authModalBtn" class="btn btn-secondary">Sign In / Profile</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left: Genie Streaming Chat -->
+    <section class="panel chat-panel">
+      <div class="panel-header">
+        <h2>Genie Assistant</h2>
+        <div class="chat-controls">
+          <label class="toggle">
+            <input type="checkbox" id="voiceOutToggle" />
+            <span>🔊 Voice Reply</span>
+          </label>
+          <button id="groupShareBtn" class="btn btn-small" title="Create shareable group order link">👥 Group Link</button>
+        </div>
+      </div>
+
+      <div class="chips" id="quickChips">
+        <button class="chip" data-msg="order something spicy under 350 in 35 minutes">🌶️ Spicy under ₹350</button>
+        <button class="chip" data-msg="get me a light jain lunch">🥗 Light Jain lunch</button>
+        <button class="chip" data-msg="make it two">✌️ Make it two</button>
+        <button class="chip" data-msg="swap for something less spicy">🌿 Less spicy</button>
+        <button class="chip" data-msg="yes">✅ Yes, place order</button>
+        <button class="chip" data-msg="your usual">⭐ My usual</button>
+      </div>
+
+      <div class="messages" id="chatMessages">
+        <div class="msg assistant">
+          <div class="msg-body">
+            Welcome to <strong>Twiggy Genie</strong>! Sign in (or click <em>Quick Demo</em> in Sign In) and tell me what you'd like to eat.
+          </div>
+        </div>
+      </div>
+
+      <form class="chat-input-row" id="chatForm">
+        <button type="button" id="micBtn" class="btn btn-icon" title="Voice input">🎤</button>
+        <input
+          type="text"
+          id="chatInput"
+          placeholder="Order something spicy under ₹300 in 30 mins..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+      </form>
+    </section>
+
+    <!-- Right: Live Cart & Order Tracker -->
+    <aside class="sidebar">
+      <section class="panel cart-panel">
+        <div class="panel-header">
+          <h2>Live Cart</h2>
+          <button id="clearCartBtn" class="btn btn-small btn-danger">Clear</button>
+        </div>
+        <div id="cartContent" class="cart-body">
+          <p class="muted">Your cart is empty.</p>
+        </div>
+        <div class="cart-actions" id="cartActions" hidden>
+          <button id="previewBtn" class="btn btn-secondary">Preview Order</button>
+          <button id="placeOrderBtn" class="btn btn-primary" disabled>Place Order</button>
+        </div>
+      </section>
+
+      <section class="panel tracker-panel">
+        <div class="panel-header">
+          <h2>Live Order Tracker</h2>
+          <span class="badge" id="trackerStatusBadge">Idle</span>
+        </div>
+        <div id="trackerContent" class="tracker-body">
+          <p class="muted">No active order yet.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Auth & Profile Modal -->
+  <div class="modal-backdrop" id="authModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Account & Dietary Profile</h3>
+        <button id="closeModalBtn" class="btn btn-small">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="quick-demo-box">
+          <button id="quickDemoBtn" class="btn btn-primary" style="width:100%">⚡ Quick Demo User (Bengaluru · Veg · No Peanuts)</button>
+        </div>
+        <hr />
+        <form id="authForm" class="form-grid">
+          <label>Email <input type="email" id="authEmail" required placeholder="you@example.com" /></label>
+          <label>Password <input type="password" id="authPassword" required placeholder="min 6 chars" /></label>
+          <label>City
+            <select id="profCity">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </label>
+          <label>Diet
+            <select id="profDiet">
+              <option value="veg">Vegetarian (veg)</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-Veg</option>
+            </select>
+          </label>
+          <label>Allergens (comma-separated)
+            <input type="text" id="profAllergens" placeholder="peanut, shellfish, dairy" />
+          </label>
+          <label>Default Budget (₹)
+            <input type="number" id="profBudget" value="500" min="50" />
+          </label>
+          <div class="form-actions">
+            <button type="submit" data-mode="login" class="btn btn-secondary">Login</button>
+            <button type="submit" data-mode="signup" class="btn btn-primary">Sign Up</button>
+            <button type="button" id="saveProfileBtn" class="btn btn-secondary" hidden>Save Profile</button>
+          </div>
+        </form>
+        <p id="authError" class="error-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
