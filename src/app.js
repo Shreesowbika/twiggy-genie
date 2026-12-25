@@ -1,6 +1,7 @@
 import express from 'express';
 import { createAuthRouter } from './routes/auth.js';
 import { createRestaurantsRouter } from './routes/restaurants.js';
+import { createCartRouter } from './routes/cart.js';
 
 /**
  * Creates and configures the Express application.
@@ -16,6 +17,7 @@ export function createApp(db) {
 
   app.use(createAuthRouter(db));
   app.use(createRestaurantsRouter(db));
+  app.use(createCartRouter(db));
 
   return app;
 }
