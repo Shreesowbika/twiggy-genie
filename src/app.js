@@ -3,6 +3,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createRestaurantsRouter } from './routes/restaurants.js';
 import { createCartRouter } from './routes/cart.js';
 import { createOrdersRouter } from './routes/orders.js';
+import { createMcpRouter } from './routes/mcp.js';
 
 /**
  * Creates and configures the Express application.
@@ -20,6 +21,7 @@ export function createApp(db) {
   app.use(createRestaurantsRouter(db));
   app.use(createCartRouter(db));
   app.use(createOrdersRouter(db));
+  app.use(createMcpRouter(db));
 
   return app;
 }
