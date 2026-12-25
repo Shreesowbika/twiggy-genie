@@ -9,6 +9,7 @@
     "dev": "node --watch src/server.js",
     "seed": "node scripts/seed.js",
     "eval": "node scripts/eval.js",
+    "verify:mcp": "node scripts/verify_mcp.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
