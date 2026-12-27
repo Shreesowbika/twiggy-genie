@@ -12,5 +12,6 @@ if (cnt === 0) {
 
 const app = createApp(db);
 app.listen(config.port, config.host, () => {
-  console.log(`Twiggy Genie server listening on http://${config.host}:${config.port}`);
+  const displayHost = config.host === '0.0.0.0' ? 'localhost' : config.host;
+  console.log(`Twiggy Genie server listening on http://${displayHost}:${config.port}`);
 });

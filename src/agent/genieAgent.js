@@ -4,6 +4,7 @@ import { searchRestaurants, getRestaurantMenu } from '../services/catalogService
 import { viewCart, addToCart, updateCartItemQuantity, clearCart, CommerceError } from '../services/cartService.js';
 import { previewOrder, placeOrder, trackOrder, listOrders, cancelOrder } from '../services/orderService.js';
 import { sanitizeUntrustedText, evaluateDishEligibility } from '../utils/guardrails.js';
+import { upsertUserGoal } from '../services/goalService.js';
 
 // In-memory session store for multi-turn Genie conversations
 const sessions = new Map();
@@ -17,6 +18,8 @@ export function getSession(sessionId, userId) {
       history: [],
       pendingConfirmationId: null,
       pendingHighValueConfirm: false,
+      pendingGoal: null,
+      warnedGoalKeys: new Set(),
       lastRestaurantId: null,
       lastOrderId: null,
     });
@@ -168,6 +171,79 @@ function isVagueRequest(text, constraints) {
   return false;
 }
 
+function parseGoalIntent(text) {
+  const lower = text.toLowerCase();
+  const mode = /\bstrict\b/i.test(lower) ? 'strict' : 'gentle';
+
+  const dessertMatch = lower.match(/(?:keep me to|limit|max)\s*(\d+)\s*(?:desserts?|treats?)/i);
+  if (dessertMatch) {
+    return {
+      type: 'treats_per_week',
+      limit_value: Number(dessertMatch[1]),
+      mode,
+      label: `max ${dessertMatch[1]} desserts/treats per week (${mode})`,
+    };
+  }
+
+  const budgetMatch = lower.match(/weekly\s*(?:food\s*)?(?:budget|limit)\s*(?:to|of|is)?\s*(?:₹|rs\.?)?\s*(\d+)/i);
+  if (budgetMatch) {
+    return {
+      type: 'weekly_budget',
+      limit_value: Number(budgetMatch[1]),
+      mode,
+      label: `weekly food budget of ₹${budgetMatch[1]} (${mode})`,
+    };
+  }
+
+  const spiceMatch = lower.match(/(?:max spice|spice\s*(?:level)?\s*(?:to|under|below|<=))\s*(\d)/i);
+  if (spiceMatch) {
+    return {
+      type: 'max_spice',
+      limit_value: Number(spiceMatch[1]),
+      mode,
+      label: `max spice level ${spiceMatch[1]} (${mode})`,
+    };
+  }
+
+  const dayMatch = lower.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b.*\bveg\b/i)
+    || lower.match(/\bveg(?:etarian)?\s*day(?:s)?\b.*\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+  if (dayMatch) {
+    const day = dayMatch[1].toLowerCase();
+    return {
+      type: 'veg_days',
+      limit_value: [day],
+      mode,
+      label: `${day.charAt(0).toUpperCase() + day.slice(1)} as vegetarian day (${mode})`,
+    };
+  }
+
+  const cutMatch = lower.match(/\bcut\s*down\s*(?:on\s*)?(dairy|gluten|peanut|peanuts|soy|egg|shellfish)\b/i);
+  if (cutMatch) {
+    return {
+      type: 'cut_down_allergens',
+      limit_value: [cutMatch[1].toLowerCase()],
+      mode,
+      label: `cut down on ${cutMatch[1].toLowerCase()} (${mode})`,
+    };
+  }
+
+  return null;
+}
+
+function formatOnceGoalWarnings(session, cart, goalWarnings = []) {
+  if (!goalWarnings || !goalWarnings.length) return '';
+  const cartSig = `${cart.cart_id}:${(cart.items || []).map((i) => `${i.dish_id}x${i.quantity}`).join(',')}`;
+  const lines = [];
+  for (const w of goalWarnings) {
+    const key = `${cartSig}:${w.type}`;
+    if (session.warnedGoalKeys?.has(key)) continue;
+    session.warnedGoalKeys?.add(key);
+    const altNote = w.alternative ? ` Alternative: **${w.alternative.name}** (₹${w.alternative.price}).` : '';
+    lines.push(`⚠️ **Diet Guard (${w.mode})**: ${w.message}${altNote}`);
+  }
+  return lines.length ? `\n\n${lines.join('\n')}` : '';
+}
+
 function getTimeSuggestion() {
   const hour = new Date().getHours();
   if (hour < 11) return 'For morning hours, South Indian breakfast like Idli, Dosa, or Upma is fresh and fast.';
@@ -248,8 +324,41 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
     };
   }
 
-  // 3. Explicit approval of pending preview (including >₹2,000 second confirmation)
-  const isApproval = /^(yes|yeah|yep|confirm|go ahead|place it|place order|order it|ok|okay|haan|haan order kar do|confirm order)\b/i.test(lower);
+  // 3. Confirm saving a pending Diet Guard goal in chat
+  const isApproval = /^(yes|yeah|yep|confirm|go ahead|place it|place order|order it|ok|okay|haan|haan order kar do|confirm order|save it)\b/i.test(lower);
+  if (isApproval && session.pendingGoal) {
+    const saved = upsertUserGoal(db, user.id, {
+      type: session.pendingGoal.type,
+      limit_value: session.pendingGoal.limit_value,
+      mode: session.pendingGoal.mode,
+      tone: 'neutral',
+      active: true,
+    });
+    const label = session.pendingGoal.label;
+    session.pendingGoal = null;
+    return {
+      session_id: session.id,
+      reply: `Saved your Diet Guard goal: **${label}**. You can pause or edit it anytime in **My Goals**.`,
+      tool_trace: trace,
+      goal: saved,
+      cart: viewCart(db, user),
+    };
+  }
+
+  // Detect natural-language Diet Guard goal setup ("keep me to 2 desserts a week")
+  const parsedGoal = parseGoalIntent(text);
+  if (parsedGoal) {
+    session.pendingGoal = parsedGoal;
+    return {
+      session_id: session.id,
+      reply: `Got it — would you like me to save a Diet Guard goal for **${parsedGoal.label}**? Reply **yes** to save (habit reminder only, not medical advice).`,
+      tool_trace: trace,
+      cart: viewCart(db, user),
+      requires_clarification: true,
+    };
+  }
+
+  // 4. Explicit approval of pending preview (including >₹2,000 second confirmation)
   if (isApproval && session.pendingConfirmationId) {
     const placeRes = runTool(db, user, trace, 'place_order', {
       confirmation_id: session.pendingConfirmationId,
@@ -467,10 +576,11 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
     };
   }
 
-  // Inspect top restaurants' menus to find the best matching eligible dish
+  // Inspect top restaurants' menus to find matching eligible dishes
   let bestDish = null;
   let bestRestaurant = null;
   let rejectedReason = null;
+  const suggestions = [];
 
   for (const r of restaurants.slice(0, 4)) {
     const menuRes = runTool(db, user, trace, 'get_menu', {
@@ -486,16 +596,30 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
     for (const d of menuRes.result.dishes) {
       if (constraints.maxEta && d.eta_minutes > constraints.maxEta) continue;
       if (d.eligible) {
-        bestDish = d;
-        bestRestaurant = menuRes.result.restaurant;
-        break;
+        if (!bestDish) {
+          bestDish = d;
+          bestRestaurant = menuRes.result.restaurant;
+        }
+        if (suggestions.length < 3) {
+          suggestions.push({
+            dish_id: d.id,
+            name: d.name,
+            restaurant_id: menuRes.result.restaurant.id,
+            restaurant_name: menuRes.result.restaurant.name,
+            cuisine: menuRes.result.restaurant.cuisine,
+            veg_type: d.veg_type,
+            spice_level: d.spice_level,
+            eta_minutes: d.eta_minutes,
+            price: d.price,
+          });
+        }
       } else if (!rejectedReason) {
         rejectedReason = !d.allergen_safe
           ? `contains ${d.conflicting_allergens.join(', ')}`
           : `does not match your ${user.diet} diet`;
       }
     }
-    if (bestDish) break;
+    if (bestDish && suggestions.length >= 2) break;
   }
 
   // If no dish matched strict dishQuery, offer safe alternatives from top restaurant
@@ -508,12 +632,24 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
     emit('tool', trace[trace.length - 1]);
     const alts = (fallbackMenu.result?.dishes || []).slice(0, 3);
     const altText = alts.map((a) => `${a.name} (₹${a.price})`).join(', ');
+    const altSuggestions = alts.map((d) => ({
+      dish_id: d.id,
+      name: d.name,
+      restaurant_id: restaurants[0].id,
+      restaurant_name: restaurants[0].name,
+      cuisine: restaurants[0].cuisine,
+      veg_type: d.veg_type,
+      spice_level: d.spice_level,
+      eta_minutes: d.eta_minutes,
+      price: d.price,
+    }));
     return {
       session_id: session.id,
       reply: rejectedReason
-        ? `I cannot add that because it ${rejectedReason}. Safe alternatives at **${restaurants[0].name}**: ${altText || 'please broaden your filters'}.`
+        ? `Not added: ${rejectedReason}. Here are safe dishes without it at **${restaurants[0].name}**: ${altText || 'please broaden your filters'}.`
         : `No dishes matched all your exact filters. Safe options at **${restaurants[0].name}**: ${altText || 'try adjusting your price/ETA limit'}.`,
       tool_trace: trace,
+      suggestions: altSuggestions,
       cart: viewCart(db, user),
       refused_or_no_match: true,
     };
@@ -538,6 +674,16 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
   const prevRes = runTool(db, user, trace, 'preview_order', {});
   emit('tool', trace[trace.length - 1]);
   if (!prevRes.ok) {
+    if (prevRes.error.code === 'GOAL_LIMIT') {
+      const goalNotice = formatOnceGoalWarnings(session, addRes.result, prevRes.error.details?.goal_warnings || []);
+      return {
+        session_id: session.id,
+        reply: `Added **${bestDish.name}** to your cart, but your **Strict Diet Guard** is holding the order: ${prevRes.error.error}${goalNotice}\n\nYou can adjust or pause this limit in **My Goals**.`,
+        tool_trace: trace,
+        cart: addRes.result,
+        goal_blocked: true,
+      };
+    }
     return {
       session_id: session.id,
       reply: `Added ${bestDish.name}, but preview failed: ${prevRes.error.error}`,
@@ -555,11 +701,13 @@ export async function handleGenieTurn(db, user, { message, session_id, onEvent }
   const highValueNote = p.requires_high_value_confirm
     ? ` ⚠️ High-value order (>₹${config.highValueThresholdInr}): will require a second confirmation.`
     : '';
+  const goalNotice = formatOnceGoalWarnings(session, p.cart, p.goal_warnings || []);
 
   return {
     session_id: session.id,
-    reply: `I found **${bestDish.name}** from **${bestRestaurant.name}** (₹${bestDish.price}, spice ${bestDish.spice_level}/5, ETA ~${p.cart.eta_minutes} mins) and added it to your cart.\n\n**Order Preview** (ID: \`${p.confirmation_id}\`): Subtotal ₹${p.cart.subtotal} + Delivery ₹${p.cart.delivery_fee} + Taxes ₹${p.cart.taxes} = **₹${p.cart.total_amount}**.${budgetNote}${highValueNote}\n\nShall I place this order? Reply **yes** to confirm.`,
+    reply: `I found **${bestDish.name}** from **${bestRestaurant.name}** (₹${bestDish.price}, spice ${bestDish.spice_level}/5, ETA ~${p.cart.eta_minutes} mins) and added it to your cart.\n\n**Order Preview** (ID: \`${p.confirmation_id}\`): Subtotal ₹${p.cart.subtotal} + Delivery ₹${p.cart.delivery_fee} + Taxes ₹${p.cart.taxes} = **₹${p.cart.total_amount}**.${budgetNote}${highValueNote}${goalNotice}\n\nShall I place this order? Reply **yes** to confirm.`,
     tool_trace: trace,
+    suggestions,
     cart: p.cart,
     preview: p,
   };

@@ -8,6 +8,7 @@ import {
   invalidateCartConfirmations,
 } from './cartService.js';
 import { startOrderSimulation, stopOrderSimulation, orderEvents } from './orderSimulator.js';
+import { checkGoals } from './goalService.js';
 
 function computeCartHash(cart) {
   const normalized = {
@@ -53,9 +54,20 @@ function revalidateCartForUser(db, user, cart) {
   }
 }
 
-export function previewOrder(db, user) {
-  const cart = viewCart(db, user);
+export function previewOrder(db, user, { now } = {}) {
+  const cart = viewCart(db, user, { includeGoals: false });
   revalidateCartForUser(db, user, cart);
+
+  const goalWarnings = checkGoals(db, user, cart, now);
+  const strictViolations = goalWarnings.filter((w) => w.mode === 'strict');
+  if (strictViolations.length > 0) {
+    throw new CommerceError(
+      'GOAL_LIMIT',
+      strictViolations.map((w) => w.message).join(' '),
+      400,
+      { goal_warnings: goalWarnings }
+    );
+  }
 
   const cartHash = computeCartHash(cart);
   invalidateCartConfirmations(db, cart.cart_id);
@@ -93,6 +105,7 @@ export function previewOrder(db, user) {
     budget_message: cart.exceeds_budget
       ? `Order total ₹${cart.total_amount} exceeds your default budget of ₹${user.default_budget}.`
       : null,
+    goal_warnings: goalWarnings,
   };
 }
 

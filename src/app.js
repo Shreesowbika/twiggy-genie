@@ -7,6 +7,7 @@ import { createCartRouter } from './routes/cart.js';
 import { createOrdersRouter } from './routes/orders.js';
 import { createMcpRouter } from './routes/mcp.js';
 import { createAgentRouter } from './routes/agent.js';
+import { createGoalsRouter } from './routes/goals.js';
 
 /**
  * Creates and configures the Express application.
@@ -27,6 +28,7 @@ export function createApp(db) {
   app.use(createOrdersRouter(db));
   app.use(createMcpRouter(db));
   app.use(createAgentRouter(db));
+  app.use(createGoalsRouter(db));
 
   return app;
 }

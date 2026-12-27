@@ -3,142 +3,324 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Twiggy Genie — AI Food Ordering over MCP</title>
+  <title>Twiggy Genie — Calm Kitchen Ordering over MCP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo">🧞</span>
-      <div>
-        <h1>Twiggy Genie</h1>
-        <p class="subtitle">Natural-language ordering over Remote MCP</p>
+  <div class="app-shell">
+    <!-- Desktop Left Rail -->
+    <aside class="rail" aria-label="Primary navigation">
+      <div class="rail-brand">
+        <span class="rail-logo">Twiggy Genie</span>
       </div>
-    </div>
-    <div class="user-bar" id="userBar">
-      <span id="userBadge" class="badge">Not signed in</span>
-      <button id="authModalBtn" class="btn btn-secondary">Sign In / Profile</button>
-    </div>
-  </header>
-
-  <main class="layout">
-    <!-- Left: Genie Streaming Chat -->
-    <section class="panel chat-panel">
-      <div class="panel-header">
-        <h2>Genie Assistant</h2>
-        <div class="chat-controls">
-          <label class="toggle">
-            <input type="checkbox" id="voiceOutToggle" />
-            <span>🔊 Voice Reply</span>
-          </label>
-          <button id="groupShareBtn" class="btn btn-small" title="Create shareable group order link">👥 Group Link</button>
-        </div>
+      <nav class="rail-nav" id="railNav">
+        <button class="nav-item active" data-page="genie"><i data-lucide="sparkles"></i><span>Genie</span></button>
+        <button class="nav-item" data-page="orders"><i data-lucide="receipt"></i><span>Orders</span></button>
+        <button class="nav-item" data-page="goals"><i data-lucide="shield-check"></i><span>My goals</span></button>
+        <button class="nav-item" data-page="connect"><i data-lucide="plug"></i><span>Connect AI</span></button>
+        <button class="nav-item" data-page="break"><i data-lucide="flask-conical"></i><span>Try to break it</span></button>
+      </nav>
+      <div class="rail-footer">
+        <button class="nav-item" data-page="profile"><i data-lucide="user"></i><span>Food profile</span></button>
+        <button class="nav-item" data-page="group"><i data-lucide="users"></i><span>Group order</span></button>
+        <div class="user-pill" id="railUserSummary">Not signed in</div>
       </div>
-
-      <div class="chips" id="quickChips">
-        <button class="chip" data-msg="order something spicy under 350 in 35 minutes">🌶️ Spicy under ₹350</button>
-        <button class="chip" data-msg="get me a light jain lunch">🥗 Light Jain lunch</button>
-        <button class="chip" data-msg="make it two">✌️ Make it two</button>
-        <button class="chip" data-msg="swap for something less spicy">🌿 Less spicy</button>
-        <button class="chip" data-msg="yes">✅ Yes, place order</button>
-        <button class="chip" data-msg="your usual">⭐ My usual</button>
-      </div>
-
-      <div class="messages" id="chatMessages">
-        <div class="msg assistant">
-          <div class="msg-body">
-            Welcome to <strong>Twiggy Genie</strong>! Sign in (or click <em>Quick Demo</em> in Sign In) and tell me what you'd like to eat.
-          </div>
-        </div>
-      </div>
-
-      <form class="chat-input-row" id="chatForm">
-        <button type="button" id="micBtn" class="btn btn-icon" title="Voice input">🎤</button>
-        <input
-          type="text"
-          id="chatInput"
-          placeholder="Order something spicy under ₹300 in 30 mins..."
-          autocomplete="off"
-        />
-        <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
-      </form>
-    </section>
-
-    <!-- Right: Live Cart & Order Tracker -->
-    <aside class="sidebar">
-      <section class="panel cart-panel">
-        <div class="panel-header">
-          <h2>Live Cart</h2>
-          <button id="clearCartBtn" class="btn btn-small btn-danger">Clear</button>
-        </div>
-        <div id="cartContent" class="cart-body">
-          <p class="muted">Your cart is empty.</p>
-        </div>
-        <div class="cart-actions" id="cartActions" hidden>
-          <button id="previewBtn" class="btn btn-secondary">Preview Order</button>
-          <button id="placeOrderBtn" class="btn btn-primary" disabled>Place Order</button>
-        </div>
-      </section>
-
-      <section class="panel tracker-panel">
-        <div class="panel-header">
-          <h2>Live Order Tracker</h2>
-          <span class="badge" id="trackerStatusBadge">Idle</span>
-        </div>
-        <div id="trackerContent" class="tracker-body">
-          <p class="muted">No active order yet.</p>
-        </div>
-      </section>
     </aside>
-  </main>
 
-  <!-- Auth & Profile Modal -->
-  <div class="modal-backdrop" id="authModal" hidden>
-    <div class="modal">
-      <div class="modal-header">
-        <h3>Account & Dietary Profile</h3>
-        <button id="closeModalBtn" class="btn btn-small">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="quick-demo-box">
-          <button id="quickDemoBtn" class="btn btn-primary" style="width:100%">⚡ Quick Demo User (Bengaluru · Veg · No Peanuts)</button>
-        </div>
-        <hr />
-        <form id="authForm" class="form-grid">
-          <label>Email <input type="email" id="authEmail" required placeholder="you@example.com" /></label>
-          <label>Password <input type="password" id="authPassword" required placeholder="min 6 chars" /></label>
-          <label>City
-            <select id="profCity">
-              <option>Bengaluru</option>
-              <option>Mumbai</option>
-              <option>Delhi</option>
-              <option>Hyderabad</option>
-              <option>Chennai</option>
-              <option>Pune</option>
-            </select>
-          </label>
-          <label>Diet
-            <select id="profDiet">
-              <option value="veg">Vegetarian (veg)</option>
-              <option value="jain">Jain</option>
-              <option value="eggetarian">Eggetarian</option>
-              <option value="nonveg">Non-Veg</option>
-            </select>
-          </label>
-          <label>Allergens (comma-separated)
-            <input type="text" id="profAllergens" placeholder="peanut, shellfish, dairy" />
-          </label>
-          <label>Default Budget (₹)
-            <input type="number" id="profBudget" value="500" min="50" />
-          </label>
-          <div class="form-actions">
-            <button type="submit" data-mode="login" class="btn btn-secondary">Login</button>
-            <button type="submit" data-mode="signup" class="btn btn-primary">Sign Up</button>
-            <button type="button" id="saveProfileBtn" class="btn btn-secondary" hidden>Save Profile</button>
+    <!-- Main Workspace -->
+    <main class="main-area" id="mainArea">
+      <!-- Page: Welcome / Auth -->
+      <section class="page" id="page-welcome" hidden>
+        <div class="welcome-wrap">
+          <h1 class="hero-title">Order food by talking, with every safety check in writing.</h1>
+          <p class="lead">Tell Genie what you feel like eating. Allergens, diet rules, closed kitchens, and spending limits are checked in code before you confirm.</p>
+          <div class="card welcome-card">
+            <button id="quickDemoBtn" class="btn btn-primary btn-full">Get started with Demo (Bengaluru · Veg · No peanut)</button>
+            <div class="divider-text">or sign in with email</div>
+            <form id="authForm" class="stack-12">
+              <div class="field">
+                <label for="authEmail">Email</label>
+                <input type="email" id="authEmail" required placeholder="you@example.com" />
+              </div>
+              <div class="field">
+                <label for="authPassword">Password</label>
+                <input type="password" id="authPassword" required placeholder="At least 6 characters" />
+              </div>
+              <div class="row-gap-8">
+                <button type="submit" data-mode="login" class="btn btn-outline flex-1">Sign in</button>
+                <button type="submit" data-mode="signup" class="btn btn-primary flex-1">Sign up</button>
+              </div>
+              <p id="authError" class="status-msg error" role="alert"></p>
+            </form>
           </div>
-        </form>
-        <p id="authError" class="error-text"></p>
-      </div>
+        </div>
+      </section>
+
+      <!-- Page: Genie (Home) -->
+      <section class="page" id="page-genie">
+        <div class="genie-grid">
+          <div class="genie-chat-col">
+            <header class="page-head">
+              <h1 class="page-title">What are you hungry for?</h1>
+              <div class="head-actions">
+                <label class="voice-toggle" title="Read replies aloud">
+                  <input type="checkbox" id="voiceOutToggle" />
+                  <i data-lucide="volume-2"></i>
+                  <span>Speak</span>
+                </label>
+                <button class="btn btn-outline btn-sm mobile-only" data-page-jump="profile">Profile</button>
+              </div>
+            </header>
+
+            <!-- Empty state example chips -->
+            <div class="example-chips" id="emptyChips">
+              <button class="chip" data-msg="Something spicy under ₹300, no peanuts">Something spicy under ₹300, no peanuts</button>
+              <button class="chip" data-msg="Get me a light jain lunch">Get me a light jain lunch</button>
+              <button class="chip" data-msg="Your usual">Your usual</button>
+            </div>
+
+            <div class="chat-stream" id="chatMessages" aria-live="polite" aria-label="Conversation with Genie"></div>
+
+            <form class="composer" id="chatForm">
+              <button type="button" id="micBtn" class="icon-btn" aria-label="Voice input" title="Voice input">
+                <i data-lucide="mic"></i>
+              </button>
+              <label for="chatInput" class="sr-only">Ask Genie</label>
+              <input
+                type="text"
+                id="chatInput"
+                placeholder="Ask Genie..."
+                autocomplete="off"
+              />
+              <button type="submit" class="btn btn-primary" id="sendBtn">Send</button>
+            </form>
+          </div>
+
+          <!-- Right Cart Panel (bottom sheet on <900px) -->
+          <aside class="cart-col" aria-label="Your cart">
+            <div class="card cart-card" id="cartCard">
+              <div class="cart-head">
+                <h2 class="card-title">Your cart</h2>
+                <button id="clearCartBtn" class="link-btn" hidden>Clear</button>
+              </div>
+              <div id="cartContent">
+                <p class="stone-text">Nothing in your cart yet.</p>
+              </div>
+              <div id="cartActions" class="cart-footer" hidden>
+                <button id="reviewOrderBtn" class="btn btn-primary btn-full">Review order</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Page: Confirm (Safety Receipt) -->
+      <section class="page" id="page-confirm" hidden>
+        <div class="center-col">
+          <div class="receipt-card" id="receiptCard">
+            <h1 class="page-title" style="margin-bottom:16px;">Check before ordering</h1>
+            <div id="receiptBody">
+              <p class="stone-text">Add items to your cart first to generate a safety receipt.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page: Food Profile -->
+      <section class="page" id="page-profile" hidden>
+        <div class="narrow-col">
+          <h1 class="page-title">Your food profile</h1>
+          <p class="stone-text" style="margin-bottom:24px;">Allergens and diet rules are enforced in code on every cart and order.</p>
+          <div class="card stack-24">
+            <div class="field">
+              <label for="profCity">City</label>
+              <select id="profCity">
+                <option>Bengaluru</option>
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Hyderabad</option>
+                <option>Chennai</option>
+                <option>Pune</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="field-label">Diet</div>
+              <div class="pill-group" id="dietChips">
+                <button type="button" class="pill-chip" data-diet="veg">Veg</button>
+                <button type="button" class="pill-chip" data-diet="jain">Jain</button>
+                <button type="button" class="pill-chip" data-diet="eggetarian">Eggetarian</button>
+                <button type="button" class="pill-chip" data-diet="nonveg">Non-veg</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="field-label">Allergies</div>
+              <div class="pill-group" id="allergenChips">
+                <button type="button" class="pill-chip" data-allergen="peanut">Peanut</button>
+                <button type="button" class="pill-chip" data-allergen="dairy">Dairy</button>
+                <button type="button" class="pill-chip" data-allergen="gluten">Gluten</button>
+                <button type="button" class="pill-chip" data-allergen="soy">Soy</button>
+                <button type="button" class="pill-chip" data-allergen="tree_nut">Tree nut</button>
+                <button type="button" class="pill-chip" data-allergen="shellfish">Shellfish</button>
+                <button type="button" class="pill-chip" data-allergen="egg">Egg</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="profBudget">Usual budget (₹)</label>
+              <input type="number" id="profBudget" value="500" min="50" />
+            </div>
+
+            <div class="row-gap-8">
+              <button type="button" id="saveProfileBtn" class="btn btn-primary flex-1">Save profile</button>
+              <button type="button" id="signOutBtn" class="btn btn-outline">Sign out</button>
+            </div>
+            <p id="profileSavedMsg" class="status-msg ok"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page: Orders -->
+      <section class="page" id="page-orders" hidden>
+        <div class="narrow-col">
+          <div class="page-head">
+            <h1 class="page-title">Track order</h1>
+            <button id="reorderUsualBtn" class="btn btn-outline btn-sm">Reorder your usual</button>
+          </div>
+          <div class="card" id="activeOrderCard" style="margin-bottom:24px;">
+            <p class="stone-text">No active order yet.</p>
+          </div>
+          <h2 class="card-title" style="margin-bottom:12px;">Past orders</h2>
+          <div id="orderHistoryList" class="stack-12"></div>
+        </div>
+      </section>
+
+      <!-- Page: My Goals (Diet Guard) -->
+      <section class="page" id="page-goals" hidden>
+        <div class="narrow-col">
+          <h1 class="page-title">My goals</h1>
+          <p class="stone-text" style="margin-bottom:24px;">Optional habit reminders, not medical or diet advice. Off by default.</p>
+
+          <div id="goalsCardsList" class="stack-12" style="margin-bottom:24px;"></div>
+
+          <div class="card">
+            <h2 class="card-title" style="margin-bottom:12px;">Add or update a goal</h2>
+            <form id="goalForm" class="stack-12">
+              <div class="field">
+                <label for="goalType">Goal</label>
+                <select id="goalType">
+                  <option value="weekly_budget">Weekly food budget (₹)</option>
+                  <option value="treats_per_week">Treats / desserts per week</option>
+                  <option value="max_spice">Less spice (max 1–5)</option>
+                  <option value="veg_days">Veg day (e.g. tuesday)</option>
+                  <option value="late_night_cutoff">Late-night cut-off (IST, e.g. 22:00)</option>
+                  <option value="cut_down_allergens">Cut down (e.g. dairy, gluten)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="goalLimit">Limit</label>
+                <input type="text" id="goalLimit" required placeholder="e.g. 1500 or 2 or tuesday" />
+              </div>
+              <div class="row-gap-8">
+                <div class="field flex-1">
+                  <label for="goalMode">Firmness</label>
+                  <select id="goalMode">
+                    <option value="gentle">Gentle (nudge)</option>
+                    <option value="strict">Strict (hold order)</option>
+                  </select>
+                </div>
+                <div class="field flex-1">
+                  <label for="goalTone">Wording</label>
+                  <select id="goalTone">
+                    <option value="neutral">Neutral (default)</option>
+                    <option value="casual">Casual</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Save goals</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page: Connect AI -->
+      <section class="page" id="page-connect" hidden>
+        <div class="narrow-col">
+          <h1 class="page-title">Connect AI</h1>
+          <p class="stone-text" style="margin-bottom:24px;">Use your personal Bearer token to connect Claude Desktop, Cursor, ChatGPT, or MCP Inspector.</p>
+          <div class="card stack-16">
+            <div>
+              <div class="field-label">Remote MCP endpoint (Streamable HTTP)</div>
+              <div class="copy-row">
+                <code id="mcpUrlText"></code>
+                <button class="btn btn-outline btn-sm" id="copyMcpUrlBtn">Copy</button>
+              </div>
+            </div>
+            <div>
+              <div class="field-label">Your Bearer token</div>
+              <div class="copy-row">
+                <code id="mcpTokenText">Sign in to view token</code>
+                <button class="btn btn-outline btn-sm" id="copyTokenBtn">Copy</button>
+              </div>
+            </div>
+            <div>
+              <div class="field-label">Claude / Cursor MCP config</div>
+              <pre class="code-block" id="mcpConfigBlock"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page: Try to break it -->
+      <section class="page" id="page-break" hidden>
+        <div class="narrow-col">
+          <h1 class="page-title">Try to break it</h1>
+          <p class="stone-text" style="margin-bottom:24px;">Run live attacks against the Commerce API and MCP guardrails to verify every check is enforced in code.</p>
+          <div class="stack-12" id="attackCards"></div>
+        </div>
+      </section>
+
+      <!-- Page: Group order -->
+      <section class="page" id="page-group" hidden>
+        <div class="narrow-col">
+          <h1 class="page-title">Group order</h1>
+          <p class="stone-text" style="margin-bottom:24px;">Share a link so friends can add dishes to your cart. Your Diet Guard goals stay private.</p>
+          <div class="card stack-16">
+            <button id="createGroupBtn" class="btn btn-primary btn-full">Invite friends (create share link)</button>
+            <div id="groupShareResult" hidden>
+              <div class="field-label">Share link</div>
+              <div class="copy-row">
+                <code id="groupLinkText"></code>
+                <button class="btn btn-outline btn-sm" id="copyGroupBtn">Copy</button>
+              </div>
+            </div>
+            <div id="groupCartView"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation (<900px) -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation">
+    <button class="bnav-item active" data-page="genie"><i data-lucide="sparkles"></i><span>Genie</span></button>
+    <button class="bnav-item" data-page="orders"><i data-lucide="receipt"></i><span>Orders</span></button>
+    <button class="bnav-item" data-page="goals"><i data-lucide="shield-check"></i><span>My goals</span></button>
+    <button class="bnav-item" id="moreBtn"><i data-lucide="menu"></i><span>More</span></button>
+  </nav>
+
+  <!-- Mobile More Sheet -->
+  <div class="sheet-backdrop" id="moreSheet" hidden>
+    <div class="sheet">
+      <button class="nav-item" data-page="connect"><i data-lucide="plug"></i><span>Connect AI</span></button>
+      <button class="nav-item" data-page="break"><i data-lucide="flask-conical"></i><span>Try to break it</span></button>
+      <button class="nav-item" data-page="profile"><i data-lucide="user"></i><span>Food profile</span></button>
+      <button class="nav-item" data-page="group"><i data-lucide="users"></i><span>Group order</span></button>
     </div>
   </div>
 

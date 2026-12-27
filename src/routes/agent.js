@@ -74,7 +74,7 @@ export function createAgentRouter(db) {
     const gc = db.prepare('SELECT * FROM group_carts WHERE share_code = ?').get(req.params.code);
     if (!gc) return res.status(404).json({ error: 'Group order link not found' });
     const owner = db.prepare('SELECT * FROM users WHERE id = ?').get(gc.owner_user_id);
-    const cart = viewCart(db, { ...owner, allergens: JSON.parse(owner.allergens_json || '[]') });
+    const cart = viewCart(db, { ...owner, allergens: JSON.parse(owner.allergens_json || '[]') }, { includeGoals: false });
     return res.json({ share_code: gc.share_code, owner_name: owner.name, cart });
   });
 
@@ -88,6 +88,8 @@ export function createAgentRouter(db) {
         dish_id: req.body?.dish_id,
         quantity: Number(req.body?.quantity || 1),
       });
+      // Keep owner's personal Diet Guard goals private in group orders
+      delete cart.goal_warnings;
       return res.json({ share_code: gc.share_code, cart });
     } catch (err) {
       if (err instanceof CommerceError) {

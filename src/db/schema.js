@@ -123,11 +123,26 @@ export function initSchema(db) {
       FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS user_goals (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      limit_value TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'gentle',
+      tone TEXT NOT NULL DEFAULT 'neutral',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, type),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_restaurants_city ON restaurants(city);
     CREATE INDEX IF NOT EXISTS idx_restaurants_cuisine ON restaurants(cuisine);
     CREATE INDEX IF NOT EXISTS idx_dishes_restaurant ON dishes(restaurant_id);
     CREATE INDEX IF NOT EXISTS idx_dishes_veg_type ON dishes(veg_type);
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
     CREATE INDEX IF NOT EXISTS idx_confirmations_user ON confirmations(user_id);
+    CREATE INDEX IF NOT EXISTS idx_user_goals_user ON user_goals(user_id);
   `);
 }

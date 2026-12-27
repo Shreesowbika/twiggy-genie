@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { getCityCoords } from '../utils/auth.js';
 import { estimateTravelMinutes } from '../utils/eta.js';
 import { evaluateDishEligibility } from '../utils/guardrails.js';
+import { checkGoals } from './goalService.js';
 
 export class CommerceError extends Error {
   constructor(code, message, status = 400, details = {}) {
@@ -31,7 +32,7 @@ export function invalidateCartConfirmations(db, cartId) {
   `).run(cartId);
 }
 
-export function viewCart(db, user) {
+export function viewCart(db, user, { includeGoals = true } = {}) {
   const cart = getOrCreateCart(db, user.id);
   const rows = db.prepare(`
     SELECT ci.id AS cart_item_id, ci.quantity, ci.unit_price,
@@ -91,7 +92,7 @@ export function viewCart(db, user) {
   const taxes = Math.round(subtotal * 0.05 * 100) / 100;
   const totalAmount = Math.round((subtotal + deliveryFee + taxes) * 100) / 100;
 
-  return {
+  const cartResult = {
     cart_id: cart.id,
     user_id: user.id,
     restaurant: restaurant
@@ -111,6 +112,11 @@ export function viewCart(db, user) {
     exceeds_budget: user.default_budget != null ? totalAmount > Number(user.default_budget) : false,
     requires_high_value_confirm: totalAmount > config.highValueThresholdInr,
   };
+
+  if (includeGoals) {
+    cartResult.goal_warnings = checkGoals(db, user, cartResult);
+  }
+  return cartResult;
 }
 
 export function addToCart(db, user, { dish_id, quantity = 1, replace_cart = false }) {
